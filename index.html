@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0e0e11">
+<title>Jarvis</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&display=swap');
+
+  :root {
+    --bg:      #0e0e11;
+    --surface: #18181d;
+    --border:  #2a2a35;
+    --fg:      #c8c8d4;
+    --white:   #f0f0f8;
+    --muted:   #55556a;
+    --accent:  #5b8def;
+    --green:   #3dd68c;
+    --yellow:  #f5c842;
+    --red:     #e05c5c;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: 'DM Sans', sans-serif;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* ── HEADER ── */
+  header {
+    padding: 16px 20px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .header-left { display: flex; align-items: center; gap: 10px; }
+
+  .logo { font-size: 18px; font-weight: 600; color: var(--white); letter-spacing: 1px; }
+  .logo span { color: var(--accent); }
+
+  .status-badge {
+    font-size: 11px;
+    color: var(--muted);
+    background: var(--surface);
+    padding: 3px 8px;
+    border-radius: 20px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    transition: all .3s;
+  }
+  .status-badge .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--muted);
+    transition: background .3s;
+  }
+  .status-badge.listening .dot { background: var(--green); animation: pulse 1s infinite; }
+  .status-badge.thinking  .dot { background: var(--yellow); animation: pulse 1s infinite; }
+  .status-badge.speaking  .dot { background: var(--accent); animation: pulse .6s infinite; }
+
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+  .settings-btn {
+    background: none; border: none; cursor: pointer;
+    color: var(--muted); font-size: 18px; padding: 4px;
+  }
+
+  /* ── VISUALIZER ── */
+  #viz {
+    height: 80px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 0 24px;
+    position: relative;
+  }
+
+  .bar {
+    width: 3px;
+    border-radius: 3px;
+    background: var(--border);
+    transition: height .1s ease, background .3s;
+    min-height: 4px;
+  }
+
+  .bar.active { background: var(--green); }
+  .bar.thinking { background: var(--accent); animation: think-pulse 1.2s ease-in-out infinite; }
+  @keyframes think-pulse { 0%,100%{opacity:.3;height:4px} 50%{opacity:1;height:28px} }
+
+  /* ── CHAT ── */
+  #chat {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #chat::-webkit-scrollbar { display: none; }
+
+  .msg { display: flex; flex-direction: column; gap: 4px; animation: fadeUp .25s ease; }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+
+  .msg-label {
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: .5px;
+    text-transform: uppercase;
+  }
+
+  .msg.you .msg-label  { color: var(--accent); }
+  .msg.jarvis .msg-label { color: var(--green); }
+  .msg.system .msg-label { color: var(--muted); }
+
+  .msg-bubble {
+    font-size: 14px;
+    line-height: 1.55;
+    color: var(--fg);
+    background: var(--surface);
+    padding: 10px 14px;
+    border-radius: 12px;
+    max-width: 92%;
+  }
+
+  .msg.you   .msg-bubble { border-top-right-radius: 3px; align-self: flex-end; background: #1e2535; }
+  .msg.jarvis .msg-bubble { border-top-left-radius: 3px; }
+  .msg.system .msg-bubble { font-size: 12px; color: var(--muted); background: transparent; padding: 2px 0; }
+
+  /* ── INPUT AREA ── */
+  #input-area {
+    flex-shrink: 0;
+    padding: 12px 20px;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border);
+    background: var(--bg);
+  }
+
+  .input-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--surface);
+    border-radius: 16px;
+    padding: 8px 8px 8px 16px;
+  }
+
+  #text-input {
+    flex: 1;
+    background: none;
+    border: none;
+    outline: none;
+    color: var(--white);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 15px;
+    min-height: 24px;
+  }
+
+  #text-input::placeholder { color: var(--muted); }
+
+  .icon-btn {
+    width: 40px; height: 40px;
+    border-radius: 12px;
+    border: none;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    transition: all .15s;
+    flex-shrink: 0;
+  }
+
+  #mic-btn {
+    background: var(--accent);
+    color: white;
+  }
+  #mic-btn.listening { background: var(--red); animation: ring 1s infinite; }
+  @keyframes ring { 0%,100%{box-shadow:0 0 0 0 rgba(224,92,92,.4)} 50%{box-shadow:0 0 0 8px rgba(224,92,92,0)} }
+
+  #send-btn {
+    background: var(--border);
+    color: var(--accent);
+  }
+
+  #stop-btn {
+    background: var(--surface);
+    color: var(--red);
+    display: none;
+  }
+
+  /* ── SETTINGS OVERLAY ── */
+  #settings {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,.8);
+    z-index: 100;
+    align-items: flex-end;
+  }
+  #settings.show { display: flex; }
+
+  .settings-sheet {
+    background: var(--surface);
+    border-radius: 20px 20px 0 0;
+    padding: 20px 24px 40px;
+    width: 100%;
+    animation: slideUp .25s ease;
+  }
+  @keyframes slideUp { from{transform:translateY(100%)} to{transform:translateY(0)} }
+
+  .settings-sheet h2 { font-size: 16px; color: var(--white); margin-bottom: 16px; }
+
+  .setting-item {
+    display: flex; flex-direction: column; gap: 6px;
+    margin-bottom: 18px;
+  }
+
+  .setting-item label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+
+  .setting-item input, .setting-item select {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--white);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    padding: 10px 14px;
+    outline: none;
+    width: 100%;
+  }
+
+  .close-btn {
+    width: 100%;
+    padding: 12px;
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: 12px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 15px;
+    font-weight: 500;
+    cursor: pointer;
+    margin-top: 4px;
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="header-left">
+    <div class="logo">JAR<span>VIS</span></div>
+    <div class="status-badge" id="status-badge">
+      <div class="dot"></div>
+      <span id="status-text">Standby</span>
+    </div>
+  </div>
+  <button class="settings-btn" onclick="toggleSettings()">⚙️</button>
+</header>
+
+<!-- VISUALIZER -->
+<div id="viz"></div>
+
+<!-- CHAT -->
+<div id="chat">
+  <div class="msg system">
+    <div class="msg-bubble" id="intro-msg">Initializing...</div>
+  </div>
+</div>
+
+<!-- INPUT -->
+<div id="input-area">
+  <div class="input-row">
+    <input type="text" id="text-input" placeholder="Type or tap mic..." autocomplete="off" />
+    <button class="icon-btn" id="stop-btn" onclick="stopSpeaking()">⏹</button>
+    <button class="icon-btn" id="send-btn" onclick="sendText()">↑</button>
+    <button class="icon-btn" id="mic-btn" onclick="toggleMic()">🎤</button>
+  </div>
+</div>
+
+<!-- SETTINGS -->
+<div id="settings" onclick="closeSettingsOutside(event)">
+  <div class="settings-sheet">
+    <h2>Settings</h2>
+    <div class="setting-item">
+      <label>Mistral API Key</label>
+      <input type="password" id="api-key-input" placeholder="Enter your Mistral API key" />
+    </div>
+    <div class="setting-item">
+      <label>Your Name</label>
+      <input type="text" id="name-input" placeholder="Rasya" />
+    </div>
+    <div class="setting-item">
+      <label>Voice Speed</label>
+      <select id="voice-speed">
+        <option value="0.85">Slow</option>
+        <option value="1.0" selected>Normal</option>
+        <option value="1.15">Fast</option>
+        <option value="1.3">Very Fast</option>
+      </select>
+    </div>
+    <button class="close-btn" onclick="saveSettings()">Save & Close</button>
+  </div>
+</div>
+
+<script>
+// ── CONFIG ──────────────────────────────────────────
+let API_KEY  = localStorage.getItem('jarvis_api_key')  || '';
+let USERNAME = localStorage.getItem('jarvis_name')     || 'sir';
+let VOICE_SPEED = parseFloat(localStorage.getItem('jarvis_speed') || '1.0');
+
+const SYSTEM_PROMPT = `You are Jarvis — ${USERNAME}'s personal AI assistant on mobile. Think Tony Stark's Jarvis.
+Personality: witty, sharp, loyal. Talk like a close friend — casual, zero formality.
+Language: mix Indonesian and English naturally (code-switch freely).
+Keep responses SHORT — max 2 sentences. This is voice, not writing.
+Examples: "Already on it.", "That's actually not bad.", "Done. Anything else?"
+Never use bullet points, markdown, or long explanations.`;
+
+let conversation  = [];
+let isSpeaking    = false;
+let isListening   = false;
+let currentUtter  = null;
+let recognition   = null;
+let vizInterval   = null;
+let vizBars       = [];
+let animPhase     = 0;
+
+// ── INIT ────────────────────────────────────────────
+window.addEventListener('load', () => {
+  buildViz();
+  initGreeting();
+  document.getElementById('text-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') sendText();
+  });
+
+  // Load saved settings
+  if (API_KEY) document.getElementById('api-key-input').value = API_KEY;
+  document.getElementById('name-input').value = USERNAME;
+  document.getElementById('voice-speed').value = VOICE_SPEED;
+
+  if (!API_KEY) {
+    addMessage('system', 'Tap ⚙️ to enter your Mistral API key first.');
+    toggleSettings();
+  }
+});
+
+// ── VISUALIZER ──────────────────────────────────────
+function buildViz() {
+  const viz  = document.getElementById('viz');
+  const n    = Math.floor((window.innerWidth - 48) / 6);
+  vizBars = [];
+  for (let i = 0; i < n; i++) {
+    const b = document.createElement('div');
+    b.className = 'bar';
+    b.style.height = '4px';
+    viz.appendChild(b);
+    vizBars.push(b);
+  }
+}
+
+function animateViz(mode) {
+  cancelAnimationFrame(vizInterval);
+  const n = vizBars.length;
+
+  function frame() {
+    animPhase += 0.12;
+    vizBars.forEach((b, i) => {
+      b.className = 'bar';
+      if (mode === 'idle') {
+        b.style.height = '4px';
+      } else if (mode === 'listening') {
+        const h = 4 + Math.abs(Math.sin(animPhase + i * 0.25) * 18);
+        b.style.height = h + 'px';
+        b.classList.add('active');
+      } else if (mode === 'thinking') {
+        b.classList.add('thinking');
+        b.style.animationDelay = (i * 0.04) + 's';
+      } else if (mode === 'speaking') {
+        const h = 4 + Math.abs(
+          Math.sin(animPhase + i * 0.3) * 0.5 +
+          Math.sin(animPhase * 1.7 + i * 0.15) * 0.3 +
+          Math.sin(animPhase * 0.8 + i * 0.45) * 0.2
+        ) * 32;
+        b.style.height = h + 'px';
+        b.classList.add('active');
+      }
+    });
+    if (mode !== 'idle') vizInterval = requestAnimationFrame(frame);
+  }
+  frame();
+}
+
+// ── STATUS ──────────────────────────────────────────
+function setStatus(mode, text) {
+  const badge = document.getElementById('status-badge');
+  const label = document.getElementById('status-text');
+  badge.className = 'status-badge ' + mode;
+  label.textContent = text;
+  animateViz(mode);
+}
+
+// ── GREETING ────────────────────────────────────────
+function initGreeting() {
+  const h = new Date().getHours();
+  let greeting;
+  if (h >= 5  && h < 11) greeting = 'selamat pagi';
+  else if (h >= 11 && h < 15) greeting = 'selamat siang';
+  else if (h >= 15 && h < 19) greeting = 'selamat sore';
+  else greeting = 'selamat malam';
+
+  const msg = `Hello sir, ${greeting}. How can I help you?`;
+  document.getElementById('intro-msg').textContent = msg;
+  setTimeout(() => speak(msg), 800);
+}
+
+// ── CHAT ────────────────────────────────────────────
+function addMessage(role, text) {
+  const chat = document.getElementById('chat');
+  const div  = document.createElement('div');
+  div.className = 'msg ' + role;
+
+  const label  = document.createElement('div');
+  label.className = 'msg-label';
+  label.textContent = role === 'you' ? 'You' : role === 'jarvis' ? 'Jarvis' : '';
+
+  const bubble = document.createElement('div');
+  bubble.className = 'msg-bubble';
+  bubble.textContent = text;
+
+  if (role !== 'system') div.appendChild(label);
+  div.appendChild(bubble);
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+  return bubble;
+}
+
+// ── MISTRAL API ─────────────────────────────────────
+async function askMistral(userText) {
+  if (!API_KEY) {
+    return "Please set your Mistral API key in settings first.";
+  }
+
+  conversation.push({ role: 'user', content: userText });
+  if (conversation.length > 14) conversation = conversation.slice(-12);
+
+  const messages = [
+    { role: 'system', content: SYSTEM_PROMPT },
+    ...conversation
+  ];
+
+  try {
+    const res = await fetch('https://api.mistral.ai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${API_KEY}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        model: 'mistral-small-latest',
+        messages,
+        max_tokens: 150,
+        temperature: 0.8
+      })
+    });
+    const data = await res.json();
+    if (data.error) return `Error: ${data.error.message}`;
+    const reply = data.choices[0].message.content.trim();
+    conversation.push({ role: 'assistant', content: reply });
+    return reply;
+  } catch (e) {
+    return `Connection error: ${e.message}`;
+  }
+}
+
+// ── PROCESS ─────────────────────────────────────────
+async function process(text) {
+  if (!text.trim()) return;
+
+  addMessage('you', text);
+  setStatus('thinking', 'Thinking...');
+
+  const reply = await askMistral(text);
+  addMessage('jarvis', reply);
+  speak(reply);
+}
+
+function sendText() {
+  const inp = document.getElementById('text-input');
+  const val = inp.value.trim();
+  if (!val) return;
+  inp.value = '';
+  process(val);
+}
+
+// ── TTS ─────────────────────────────────────────────
+function speak(text) {
+  if (!text) return;
+  window.speechSynthesis.cancel();
+
+  // Strip emoji
+  const clean = text.replace(/[\u{1F000}-\u{1FFFF}]/gu, '')
+                    .replace(/[\u2600-\u27BF]/g, '')
+                    .trim();
+
+  currentUtter = new SpeechSynthesisUtterance(clean);
+  currentUtter.lang  = 'id-ID';
+  currentUtter.rate  = VOICE_SPEED;
+  currentUtter.pitch = 0.9;
+
+  // Pick best available voice
+  const voices = window.speechSynthesis.getVoices();
+  const preferred = voices.find(v =>
+    v.name.includes('Google') && (v.lang.startsWith('id') || v.lang.startsWith('en'))
+  ) || voices.find(v => v.lang.startsWith('id'))
+    || voices.find(v => v.lang.startsWith('en-US'))
+    || voices[0];
+  if (preferred) currentUtter.voice = preferred;
+
+  currentUtter.onstart = () => {
+    isSpeaking = true;
+    setStatus('speaking', 'Speaking...');
+    document.getElementById('stop-btn').style.display = 'flex';
+  };
+  currentUtter.onend = currentUtter.onerror = () => {
+    isSpeaking = false;
+    setStatus('idle', 'Standby');
+    document.getElementById('stop-btn').style.display = 'none';
+    animateViz('idle');
+  };
+
+  window.speechSynthesis.speak(currentUtter);
+}
+
+function stopSpeaking() {
+  window.speechSynthesis.cancel();
+  isSpeaking = false;
+  setStatus('idle', 'Standby');
+  document.getElementById('stop-btn').style.display = 'none';
+  animateViz('idle');
+}
+
+// ── VOICE INPUT ─────────────────────────────────────
+function toggleMic() {
+  if (isSpeaking) {
+    stopSpeaking();
+    return;
+  }
+  if (isListening) {
+    stopListening();
+  } else {
+    startListening();
+  }
+}
+
+function startListening() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    addMessage('system', 'Speech recognition not supported on this browser. Use Chrome.');
+    return;
+  }
+
+  recognition = new SpeechRecognition();
+  recognition.lang = 'id-ID';
+  recognition.continuous = false;
+  recognition.interimResults = true;
+
+  let finalText = '';
+
+  recognition.onstart = () => {
+    isListening = true;
+    document.getElementById('mic-btn').classList.add('listening');
+    setStatus('listening', 'Listening...');
+  };
+
+  recognition.onresult = (e) => {
+    let interim = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      if (e.results[i].isFinal) {
+        finalText += e.results[i][0].transcript;
+      } else {
+        interim += e.results[i][0].transcript;
+      }
+    }
+    document.getElementById('text-input').value = finalText || interim;
+  };
+
+  recognition.onend = () => {
+    isListening = false;
+    document.getElementById('mic-btn').classList.remove('listening');
+    const text = document.getElementById('text-input').value.trim();
+    document.getElementById('text-input').value = '';
+    if (text) process(text);
+    else setStatus('idle', 'Standby');
+  };
+
+  recognition.onerror = (e) => {
+    isListening = false;
+    document.getElementById('mic-btn').classList.remove('listening');
+    setStatus('idle', 'Standby');
+    if (e.error !== 'no-speech' && e.error !== 'aborted') {
+      addMessage('system', `Mic error: ${e.error}`);
+    }
+  };
+
+  recognition.start();
+}
+
+function stopListening() {
+  if (recognition) {
+    recognition.stop();
+  }
+  isListening = false;
+  document.getElementById('mic-btn').classList.remove('listening');
+}
+
+// ── SETTINGS ────────────────────────────────────────
+function toggleSettings() {
+  document.getElementById('settings').classList.add('show');
+}
+
+function closeSettingsOutside(e) {
+  if (e.target === document.getElementById('settings')) {
+    saveSettings();
+  }
+}
+
+function saveSettings() {
+  API_KEY     = document.getElementById('api-key-input').value.trim();
+  USERNAME    = document.getElementById('name-input').value.trim() || 'sir';
+  VOICE_SPEED = parseFloat(document.getElementById('voice-speed').value);
+
+  localStorage.setItem('jarvis_api_key', API_KEY);
+  localStorage.setItem('jarvis_name',    USERNAME);
+  localStorage.setItem('jarvis_speed',   VOICE_SPEED);
+
+  document.getElementById('settings').classList.remove('show');
+
+  if (API_KEY) {
+    addMessage('system', 'Settings saved.');
+  }
+}
+
+// Load voices after page ready
+window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+</script>
+</body>
+</html>
